@@ -16,17 +16,19 @@ import traceback
 
 import seapie.constants
 import seapie.repl
+from collections.abc import Callable
+from types import FrameType
 
 # Used to ensure VT100 prints that move cursor can't be garbled by other threads
 KEEP_DISPLAY_LOCK = threading.Lock()
 
 
-def invert(text):
+def invert(text: str) -> str:
     """Wrap text with VT100 invert codes for highlighted display."""
     return f"{seapie.constants.VT_INV}{text}{seapie.constants.VT_RESET}"
 
 
-def sigint_handler(_signum, _frame):
+def sigint_handler(_signum: None, _frame: None) -> None:
     """SIGINT handler during walks - sets flag instead of raising KeyboardInterrupt.
 
     This prevents Ctrl+C from propagating into the traced code and corrupting its state.
@@ -36,13 +38,13 @@ def sigint_handler(_signum, _frame):
     seapie.repl.STATE["walk_interrupted"] = True
 
 
-def install_sigint_handler():
+def install_sigint_handler() -> None:
     """Install walk-safe SIGINT handler, save original for later restore."""
     seapie.repl.STATE["walk_interrupted"] = False
     seapie.repl.STATE["original_sigint"] = signal.signal(signal.SIGINT, sigint_handler)
 
 
-def restore_sigint_handler():
+def restore_sigint_handler() -> None:
     """Restore original SIGINT handler after walk ends."""
     if seapie.repl.STATE["original_sigint"] is not None:
         signal.signal(signal.SIGINT, seapie.repl.STATE["original_sigint"])
@@ -50,7 +52,7 @@ def restore_sigint_handler():
     seapie.repl.STATE["walk_interrupted"] = False
 
 
-def start_walk(condition):
+def start_walk(condition: str) -> None:
     """Start a walk with the given condition. Caller must set mode first.
 
     Shows first-step tip (once per session), stepping-from message, validates condition.
@@ -82,7 +84,7 @@ def start_walk(condition):
     seapie.repl.STATE["signal"] = "walk"
 
 
-def short_frame_info(frame):
+def short_frame_info(frame: FrameType) -> str:
     """Return concise frame info string: 'func()  (filename:lineno)'"""
     func = frame.f_code.co_name
     filename = pathlib.Path(frame.f_code.co_filename).name
@@ -90,7 +92,7 @@ def short_frame_info(frame):
     return f"{func}()  ({filename}:{lineno})"
 
 
-def set_trace_mode(mode):
+def set_trace_mode(mode: str) -> None:
     """Set debugging mode: tracing (all events) or profiling (fast, call/return only).
 
     Used internally by stepping commands for optimization. Not user-facing.
@@ -110,7 +112,7 @@ def set_trace_mode(mode):
             print(f"{seapie.constants.FAST}  tracing call/return events")
 
 
-def show_help():
+def show_help() -> str:
     """Assemble and display help from HELP_* constants. Enter to scroll."""
     text = "\n".join([
         seapie.constants.HELP_HEADER,
@@ -136,13 +138,14 @@ def show_help():
     pydoc.pager(text)
 
 
-def get_term_width():
+def get_term_width() -> int:
     return shutil.get_terminal_size()[0]
 
-def get_term_height():
+def get_term_height() -> int:
     return shutil.get_terminal_size()[1]
 
-def displayhook(obj):
+def displayhook(obj) -> None:
+    # couldn't find type of object
     """Used with sys.displayhook. Implements prettyprinting and mimics the _ in repl.
 
     Set by breakpoint() and cleared by clear_trace().
@@ -155,7 +158,7 @@ def displayhook(obj):
         builtins._ = obj  # Store the new value as _.
 
 
-def is_traceable(frame, event):
+def is_traceable(frame: FrameType, event: str) -> bool:
     """Return True if this frame/event should be traced by seapie, False to skip.
 
     Filters out:
@@ -195,7 +198,7 @@ def is_traceable(frame, event):
     return True
 
 
-def show_source(frame, event):
+def show_source(frame: Frametype, event: str) -> None:
     """Show source code around the current line with the current line highlighted.
 
     Layout:
@@ -252,7 +255,7 @@ def show_source(frame, event):
     print(seapie.constants.VT_RESET + f" debug event: {event} ".center(term_width, "-"))
 
 
-def update_magic_variables(f, event, arg):
+def update_magic_variables(f: FrameType, event: str, arg: tuple[None]) -> None:
     """Based on current working frame, update magic vars in builtins for use in repl.
     builtins allows shadowing locals and globals without overwriting them
     """
@@ -279,7 +282,7 @@ def update_magic_variables(f, event, arg):
     }
 
 
-def check_walk_condition():
+def check_walk_condition() -> str:
     """Check walk condition and return whether to keep walking.
 
     Evaluates walk condition if set. Checks the walk_interrupted flag
@@ -329,7 +332,7 @@ def check_walk_condition():
     return "stop"
 
 
-def clear_trace():
+def clear_trace() -> None:
     """Stop all tracing and profiling, clear _ from displayhook, clear magic vars."""
     sys.settrace(None)
     for f in inspect.stack():
@@ -342,8 +345,7 @@ def clear_trace():
     sys.setprofile(None)
     sys.displayhook = sys.__displayhook__
 
-
-def breakpoint(show_banner=True):
+def breakpoint(show_banner: bool=True) -> None:
     """Roughly equivalent to pdb.set_trace. Call this to start a repl (>>> ... ...)."""
     if sys.gettrace() is seapie.repl.loop or sys.getprofile() is seapie.repl.loop:
         return  # Don't trace own breakpoint or repl loop.
@@ -377,7 +379,7 @@ def breakpoint(show_banner=True):
         frame = frame.f_back  # Loop will update magic variables. No need to do it here.
 
 
-def clear_keep_display():
+def clear_keep_display() -> None:
     """Clear the keep display area at top of terminal (max 7 lines)."""
     with KEEP_DISPLAY_LOCK:
         max_box_lines = 7  # header + 5 content + footer
@@ -388,12 +390,12 @@ def clear_keep_display():
         print(output, end="", flush=True)
 
 
-def show_keep_value():
+def show_keep_value() -> None:
     """Evaluate and display the kept expression in a box at the top of the terminal.
 
     Uses a lock to prevent garbled output if another thread writes concurrently.
     """
-    def _box_line(left_corner, right_corner, label, width):
+    def _box_line(left_corner, right_corner, label: str, width: int) -> None:
         """Build a box line like: ┌─── label ───┐ or └─── label ───┘"""
         H = seapie.constants.BOX_H
         label_display = f" {label} " if label else ""
@@ -481,7 +483,8 @@ def show_keep_value():
         print(output, end="", flush=True)
 
 
-def show_tb(frames_to_hide, repl_tb, highlight_frame=None):
+def show_tb(frames_to_hide, repl_tb, highlight_frame=None) -> None:
+    # I counld fine the type of this args
     """Show traceback without seapie frames.
     frames_to_hide: # of seapie frames
     repl_tb: show exc from repl.

@@ -22,6 +22,9 @@ import seapie.commands
 import seapie.constants
 import seapie.helpers
 
+from collections.abc import Callable
+from types import FrameType
+
 STATE = {
     "walk_condition": None,     # Expression that must be True to stop walking
     "keep_expression": None,    # Expression to evaluate and display at top of terminal
@@ -37,7 +40,7 @@ STATE = {
 }
 
 
-def get_user_input():
+def get_user_input() -> str | None:
     """Reads a (multiline) input like Python interpreter does.
 
     Returns '!command' or compiled code.
@@ -47,7 +50,7 @@ def get_user_input():
         # Can't use exit(); interactive-only and might be missing (i.e. xonsh shell)
         sys.exit()  # Avoid 'stdin is closed' error loop if interpreter is closing
 
-    def read_multiline_input_or_command():
+    def read_multiline_input_or_command() -> str | None:
         lines = []
         while True:  # read input until it is completed or fails or we get a command
             prompt_text = ">>> " if not lines else "... "
@@ -74,7 +77,7 @@ def get_user_input():
         seapie.helpers.show_tb(frames_to_hide=3, repl_tb=False)
         return None  # Signal main loop to redraw !keep and continue
 
-def handle_user_input_exec(user_input):
+def handle_user_input_exec(user_input: str) -> None:
     """Execute user code in the working frame's context."""
     frame = STATE["working_frame"]
     try:  # Try to exec user input if codetype was successfully returned from input
@@ -103,7 +106,7 @@ def handle_user_input_exec(user_input):
         seapie.helpers.show_tb(frames_to_hide=3, repl_tb=True)
     STATE["signal"] = "continue"
 
-def handle_user_input_command(user_input):
+def handle_user_input_command(user_input: str) -> None:
     """Handle a !command. Sets STATE["signal"] to control repl flow.
 
     signal values:
@@ -157,7 +160,7 @@ def handle_user_input_command(user_input):
         STATE["signal"] = "continue"
 
 
-def loop(frame, event, arg):
+def loop(frame: FrameType, event: str, arg: tuple[None]) -> Callable | None:
     """REPL that gets called on each trace event.
 
     'frame' is the trace frame, stored as both original_frame and working_frame.

@@ -7,10 +7,12 @@ import seapie.constants
 import seapie.helpers
 import seapie.repl
 
-def get_command_help(name):
+from typing import Any, Optional
+
+def get_command_help(name: str) -> str:
     """Return the HELP_* constant for a command name (supports aliases)"""
     # Map command names to their help constants
-    help_map = {
+    help_map: dict[str,str] = {
         "help":      seapie.constants.HELP_HELP,
         "location":  seapie.constants.HELP_LOCATION,
         "traceback": seapie.constants.HELP_TRACEBACK,
@@ -21,9 +23,9 @@ def get_command_help(name):
         "frame":     seapie.constants.HELP_FRAME,
         "goto":      seapie.constants.HELP_GOTO,
         "continue":  seapie.constants.HELP_CONTINUE,
-        "pretty":    seapie.constants.HELP_PRETTY,
-        "verbose":   seapie.constants.HELP_VERBOSE,
-        "keep":      seapie.constants.HELP_KEEP,
+        "pretty":    seapie.constants.HELP_PRETTY, 
+        "verbose":   seapie.constants.HELP_VERBOSE, 
+        "keep":      seapie.constants.HELP_KEEP, 
     }
     # Add first-letter aliases
     for full_name in list(help_map.keys()):
@@ -31,7 +33,7 @@ def get_command_help(name):
     return help_map.get(name)
 
 
-def get_command(name):
+def get_command(name: str) -> str:
     """Maps a !command string name to (handler, arg_counts, requires_top_frame).
 
     - handler: !command handler func(args) -> None, sets STATE["signal"]
@@ -50,7 +52,7 @@ def get_command(name):
             - "detach":   Detach the debugger and resume normal execution
     """
     #               handler      arg_count  top_frame
-    commands = {
+    commands: dict[str, tuple] = {
         "help":     (do_help,      0,        False),
         "location": (do_location,  0,        False),
         "traceback":(do_traceback, 0,        False),
@@ -73,7 +75,7 @@ def get_command(name):
         commands[alias] = commands[full_name]
     return commands.get(name)
 
-def do_location(_args):
+def do_location(_args: list[None]) -> None: #=> why is there _args if not being used inside the function?
     """Show source code of the frame that is currently being inspected by the repl."""
     frame = seapie.repl.STATE["working_frame"]
     event = seapie.repl.STATE["event"]
@@ -81,7 +83,7 @@ def do_location(_args):
     seapie.repl.STATE["signal"] = "continue"
 
 
-def do_traceback(_args):
+def do_traceback(_args: list[None]) -> None: #=> why is there _args if not being used inside the function?
     """Show callstack as traceback with current frame highlighted."""
     frame = seapie.repl.STATE["working_frame"]
     # 4 hides: [0]=show_tb, [1]=do_traceback, [2]=handle_user_input_command, [3]=loop
@@ -89,7 +91,7 @@ def do_traceback(_args):
     seapie.repl.STATE["signal"] = "continue"
 
 
-def do_frame(args):
+def do_frame(args: list[str]) -> None:
     """Navigate the callstack
 
     !frame up    -> move to caller frame (older)
@@ -139,7 +141,7 @@ def do_frame(args):
     seapie.repl.STATE["signal"] = "continue"
 
 
-def do_walk(args):
+def do_walk(args: list[str | None]) -> None:
     """Step forward until a Python expression evaluates to True
 
     This is the user-facing walk command. It sets tracing mode (to capture all events)
@@ -152,7 +154,7 @@ def do_walk(args):
     seapie.helpers.start_walk(args[0])
 
 
-def do_step(args):
+def do_step(args: list[str | None]) -> None:
     """Relative stepping - move forward by events or lines
 
     !step small        -> next debug event (smallest possible step)
@@ -186,7 +188,7 @@ def do_step(args):
     seapie.helpers.start_walk(condition)
 
 
-def do_event(args):
+def do_event(args: list[str | None]) -> None: 
     """Step until a specific event type occurs
 
     !event line       -> next line event
@@ -216,7 +218,7 @@ def do_event(args):
     seapie.helpers.start_walk(condition)
 
 
-def do_until(args):
+def do_until(args: list[str | None]) -> None:
     """Step until a targeted condition is met
 
     !until enter <func>      -> stop when entering function <func>
@@ -262,14 +264,14 @@ def do_until(args):
     seapie.helpers.start_walk(expression)
 
 
-def do_continue(_args):
+def do_continue(_args: list[None]) -> None:
     """Detach the debugger and resume normal program execution."""
     print(f"{seapie.constants.DETACH}  Detaching seapie (original program continues)")
     seapie.helpers.clear_trace()
     seapie.repl.STATE["signal"] = "detach"
 
 
-def do_pretty(_args):
+def do_pretty(_args: list[None]) -> None:
     """Toggle prettyprinting of REPL output."""
     seapie.repl.STATE["pretty"] = not seapie.repl.STATE["pretty"]
     if seapie.repl.STATE["pretty"]:
@@ -279,7 +281,7 @@ def do_pretty(_args):
     seapie.repl.STATE["signal"] = "continue"
 
 
-def do_verbose(_args):
+def do_verbose(_args: list[None]) -> None:
     """Toggle verbose output (stepping messages, mode change messages)."""
     seapie.repl.STATE["verbose"] = not seapie.repl.STATE["verbose"]
     if seapie.repl.STATE["verbose"]:
@@ -289,7 +291,7 @@ def do_verbose(_args):
     seapie.repl.STATE["signal"] = "continue"
 
 
-def do_goto(args):
+def do_goto(args: list[str | None]) -> None:
     """Jump execution to a specific line number in the current frame."""
     frame = seapie.repl.STATE["working_frame"]
     lno = args[0]
@@ -301,7 +303,7 @@ def do_goto(args):
     seapie.repl.STATE["signal"] = "continue"
 
 
-def do_keep(args):
+def do_keep(args: list[str | None]) -> None:
     """keep an expression - display its value at the top of the terminal
 
     !keep None    -> clear the keep'd expression
@@ -327,7 +329,7 @@ def do_keep(args):
     seapie.repl.STATE["signal"] = "continue"
 
 
-def do_help(_args):
+def do_help(_args: list[None]) -> None:
     """Show the internal help message."""
     seapie.helpers.show_help()
     seapie.repl.STATE["signal"] = "continue"
